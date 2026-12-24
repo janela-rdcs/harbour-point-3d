@@ -1,0 +1,239 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+:root {
+  --champagne: #f4ead7;
+  --ink: #142026;
+  --glass: rgba(16, 24, 28, 0.38);
+  --line: rgba(255, 250, 241, 0.28);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  margin: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #0d171c;
+  color: #fffaf1;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+button, input, select, textarea { font: inherit; }
+h1, h2, h3 { font-family: Fraunces, Georgia, serif; }
+.font-mono, .pav-kicker { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+
+.pavilion-shell { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+
+.pavilion-shell .map-stage,
+.pavilion-shell .map-stage .maplibregl-map,
+.pavilion-shell .map-stage gmp-map-3d {
+  position: absolute;
+  inset: 0;
+}
+
+.frost {
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 40px rgba(8, 14, 18, 0.22);
+}
+
+.pav-header, .pav-chapters, .pav-story, .pav-cards, .pav-amenities, .legal-footer, .property-dossier, .map-loading, .toast {
+  position: absolute;
+  z-index: 12;
+}
+
+.pav-header {
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+}
+
+.pav-header strong { display: block; font-family: Fraunces, Georgia, serif; font-size: 20px; }
+.pav-kicker { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--champagne); }
+.pav-engines { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+
+.pav-chapters {
+  top: 78px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px;
+  border-radius: 999px;
+}
+
+.pav-story {
+  left: 14px;
+  bottom: 118px;
+  width: min(420px, calc(100% - 28px));
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 18px;
+}
+
+.pav-story img { width: 132px; height: 132px; object-fit: cover; border-radius: 12px; }
+.pav-story h1 { margin: 4px 0; font-size: 26px; }
+.pav-story p { margin: 0 0 10px; font-size: 13px; color: rgba(255, 250, 241, 0.82); }
+.pav-story-nav { display: flex; gap: 8px; }
+
+.pav-cards {
+  right: 14px;
+  bottom: 118px;
+  width: min(340px, calc(100% - 28px));
+  display: grid;
+  gap: 8px;
+}
+
+.pav-card {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 8px;
+  border-radius: 16px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pav-card img { width: 84px; height: 68px; object-fit: cover; border-radius: 10px; }
+.pav-card strong, .pav-card em { display: block; }
+.pav-card em { font-style: normal; color: var(--champagne); font-size: 13px; }
+
+.pav-amenities {
+  left: 14px;
+  right: 14px;
+  bottom: 48px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px;
+  border-radius: 999px;
+}
+
+.chip, .ghost, .cta { cursor: pointer; border-radius: 999px; }
+.chip, .ghost {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  padding: 7px 11px;
+  white-space: nowrap;
+}
+.chip.is-on { background: rgba(255, 250, 241, 0.92); color: var(--ink); }
+.cta { border: 0; background: var(--champagne); color: var(--ink); padding: 8px 12px; }
+
+.legal-footer {
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  color: rgba(255, 250, 241, 0.78);
+}
+
+.property-dossier {
+  top: 78px;
+  right: 14px;
+  bottom: 48px;
+  width: min(430px, calc(100% - 28px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: rgba(16, 24, 28, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--line);
+  color: #fffaf1;
+}
+
+.pavilion-shell.has-dossier .pav-cards { display: none; }
+
+.dossier-head { display: flex; justify-content: space-between; gap: 10px; padding: 14px; border-bottom: 1px solid var(--line); }
+.dossier-kicker { color: var(--champagne); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+.dossier-head h2 { margin: 4px 0 0; }
+.dossier-address, .fine-print { color: rgba(255, 250, 241, 0.72); font-size: 12px; }
+.dossier-body { overflow: auto; padding: 12px 14px 18px; }
+.gallery { position: relative; height: 200px; }
+.gallery img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-nav { position: absolute; inset: auto 10px 10px; display: flex; justify-content: space-between; }
+.dossier-price { font-family: Fraunces, Georgia, serif; font-size: 22px; }
+.specs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.specs div { padding: 8px; background: rgba(255, 255, 255, 0.06); border-radius: 10px; }
+.specs dt { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--champagne); font-family: "IBM Plex Mono", monospace; }
+.specs dd { margin: 4px 0 0; font-family: "IBM Plex Mono", monospace; }
+.floorplan { width: 100%; border-radius: 12px; }
+.badge { font-family: "IBM Plex Mono", monospace; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--champagne); }
+.nearby-list { padding-left: 18px; }
+.legal-card { background: rgba(16, 24, 28, 0.94); color: #fffaf1; }
+.field input, .field select, .field textarea { border: 1px solid var(--line); background: rgba(255, 255, 255, 0.08); color: #fffaf1; }
+.map-loading, .toast { top: 130px; left: 50%; transform: translateX(-50%); padding: 8px 12px; border-radius: 999px; }
+
+.hp-pin {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  min-width: 68px;
+  padding: 5px 8px;
+  border: 1px solid rgba(244, 234, 215, 0.7);
+  border-radius: 12px;
+  background: rgba(16, 24, 28, 0.72);
+  color: #fffaf1;
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+.hp-pin-id { font-family: "IBM Plex Mono", monospace; font-size: 9px; color: #f4ead7; }
+.hp-pin-price { font-family: Fraunces, Georgia, serif; font-size: 13px; }
+.hp-pin.is-active, .hp-pin.is-hover { background: rgba(244, 234, 215, 0.92); color: #142026; }
+.hp-footprint-mark { display: none; }
+.hp-amenity { width: 16px; height: 16px; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.hp-amenity span { display: block; width: 12px; height: 12px; margin: 2px; border-radius: 50%; background: var(--amenity, #f4ead7); box-shadow: 0 0 0 3px rgba(255, 250, 241, 0.55); }
+
+@media (max-width: 900px) {
+  .pav-header {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .pav-engines { margin-left: 0; }
+  .pav-chapters {
+    top: 214px;
+    left: 8px;
+    right: 8px;
+  }
+  .pav-story {
+    left: 8px;
+    right: 8px;
+    bottom: 92px;
+    width: auto;
+    grid-template-columns: 72px 1fr;
+  }
+  .pav-story img { width: 72px; height: 72px; }
+  .pav-story h1 { font-size: 18px; }
+  .pav-story p { display: none; }
+  .pav-cards { display: none; }
+  .pav-amenities { left: 8px; right: 8px; bottom: 36px; }
+  .legal-footer { left: 8px; right: 8px; font-size: 10px; }
+  .property-dossier {
+    top: 258px;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+  }
+  .legal-footer { display: none; }
+  .pavilion-shell.has-dossier .pav-story,
+  .pavilion-shell.has-dossier .pav-amenities { display: none; }
+}

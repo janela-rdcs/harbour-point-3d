@@ -37,6 +37,7 @@ export class MapLibreEngine implements MapEngine {
   private amenities: Amenity[] = []
   private categories: AmenityCategory[] = []
   private ringListing: Listing | null = null
+  private ringRadii = [...RING_RADII]
   private styleReady = false
 
   constructor(callbacks: EngineCallbacks) {
@@ -212,6 +213,11 @@ export class MapLibreEngine implements MapEngine {
   setRings(listing: Listing | null): void {
     this.ringListing = listing
     window.__HP_FOOTPRINT = Boolean(listing)
+    this.syncRings()
+  }
+
+  setRingRadii(radii: number[]): void {
+    this.ringRadii = radii.length ? [...radii] : []
     this.syncRings()
   }
 
@@ -472,7 +478,7 @@ export class MapLibreEngine implements MapEngine {
     }
     source.setData({
       type: 'FeatureCollection',
-      features: RING_RADII.map((radius) => ({
+      features: this.ringRadii.map((radius) => ({
         type: 'Feature',
         properties: { radius },
         geometry: circlePolygon(this.ringListing!.lng, this.ringListing!.lat, radius),

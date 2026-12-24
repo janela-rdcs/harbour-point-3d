@@ -16,6 +16,7 @@ interface Props {
   amenities: Amenity[]
   categories: AmenityCategory[]
   selected: Listing | null
+  ringRadii?: number[]
   orbit: boolean
   onEngine: (engine: MapEngine | null) => void
   onListingClick: (id: string) => void
@@ -52,6 +53,7 @@ export function MapCanvas(props: Props) {
         engine.setListings(props.listings, props.visibleIds, props.activeId, props.hoverId)
         engine.setAmenities(props.amenities, props.categories)
         engine.setRings(props.selected)
+        if (props.ringRadii) engine.setRingRadii(props.ringRadii)
         engine.setTimeOfDay(props.timeOfDay)
       })
       .catch((error: unknown) => {
@@ -82,6 +84,10 @@ export function MapCanvas(props: Props) {
   useEffect(() => {
     engineRef.current?.setRings(props.selected)
   }, [props.selected])
+
+  useEffect(() => {
+    if (props.ringRadii) engineRef.current?.setRingRadii(props.ringRadii)
+  }, [props.ringRadii])
 
   useEffect(() => {
     void engineRef.current?.setMood(props.mood)

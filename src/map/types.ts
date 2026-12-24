@@ -19,6 +19,7 @@ export interface MapEngine {
   setListings(listings: Listing[], visibleIds: Set<string>, activeId: string | null, hoverId: string | null): void
   setAmenities(amenities: Amenity[], categories: AmenityCategory[]): void
   setRings(listing: Listing | null): void
+  setRingRadii(radii: number[]): void
   startOrbit(target?: { lng: number; lat: number }): void
   stopOrbit(): void
   resize(): void
