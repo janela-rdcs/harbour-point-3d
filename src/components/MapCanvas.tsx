@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react'
-import { GoogleEngine } from '../map/GoogleEngine'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { MapLibreEngine } from '../map/MapLibreEngine'
 import type { MapEngine } from '../map/types'
 import type { Amenity, AmenityCategory, CameraState, EngineId, Listing, Mood } from '../types'
@@ -24,48 +23,68 @@ interface Props {
   onAmenityClick: (id: string) => void
   onReady: () => void
   onError: (message: string) => void
+  onOrbitStop?: () => void
 }
 
 export function MapCanvas(props: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<MapEngine | null>(null)
+  const propsRef = useRef(props)
+  useLayoutEffect(() => {
+    propsRef.current = props
+  })
 
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
     let cancelled = false
     const callbacks = {
-      onListingClick: props.onListingClick,
-      onListingHover: props.onListingHover,
-      onAmenityClick: props.onAmenityClick,
-      onReady: props.onReady,
-      onError: props.onError,
+      onListingClick: (id: string) => propsRef.current.onListingClick(id),
+      onListingHover: (id: string | null) => propsRef.current.onListingHover(id),
+      onAmenityClick: (id: string) => propsRef.current.onAmenityClick(id),
+      onReady: () => propsRef.current.onReady(),
+      onError: (message: string) => propsRef.current.onError(message),
+      onOrbitStop: () => propsRef.current.onOrbitStop?.(),
     }
-    const engine: MapEngine =
-      props.engineId === 'google' ? new GoogleEngine(callbacks, props.camera) : new MapLibreEngine(callbacks)
+    const start = async () => {
+      const engine: MapEngine =
+        props.engineId === 'google'
+          ? new (await import('../map/GoogleEngine')).GoogleEngine(callbacks, props.camera)
+          : new MapLibreEngine(callbacks)
+      if (cancelled) {
+        engine.destroy()
+        return
+      }
+      engineRef.current = engine
+      props.onEngine(engine)
+      await engine.mount(host, props.camera, props.mood)
+      if (cancelled) {
+        engine.destroy()
+        if (engineRef.current === engine) engineRef.current = null
+        return
+      }
+      engine.setListings(props.listings, props.visibleIds, props.activeId, props.hoverId)
+      for (const listing of props.listings) {
+        const preview = new Image()
+        preview.decoding = 'async'
+        preview.src = listing.images[0]?.src ?? ''
+      }
+      engine.setAmenities(props.amenities, props.categories)
+      engine.setRings(props.selected)
+      if (props.ringRadii) engine.setRingRadii(props.ringRadii)
+      engine.setTimeOfDay(props.timeOfDay)
+    }
 
-    engineRef.current = engine
-    props.onEngine(engine)
-    engine
-      .mount(host, props.camera, props.mood)
-      .then(() => {
-        if (cancelled) return
-        engine.setListings(props.listings, props.visibleIds, props.activeId, props.hoverId)
-        engine.setAmenities(props.amenities, props.categories)
-        engine.setRings(props.selected)
-        if (props.ringRadii) engine.setRingRadii(props.ringRadii)
-        engine.setTimeOfDay(props.timeOfDay)
-      })
-      .catch((error: unknown) => {
-        props.onError(error instanceof Error ? error.message : 'Map engine failed')
-      })
+    start().catch((error: unknown) => {
+      props.onError(error instanceof Error ? error.message : 'Map engine failed')
+    })
 
-    const onResize = () => engine.resize()
+    const onResize = () => engineRef.current?.resize()
     window.addEventListener('resize', onResize)
     return () => {
       cancelled = true
       window.removeEventListener('resize', onResize)
-      engine.destroy()
+      engineRef.current?.destroy()
       engineRef.current = null
       props.onEngine(null)
     }

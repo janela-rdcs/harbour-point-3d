@@ -5,20 +5,23 @@ import './version-switcher.css'
 interface Props {
   current: VersionId
   tone?: 'classic' | 'editorial' | 'monolith' | 'pavilion'
+  testId?: string
 }
 
-export function VersionSwitcher({ current, tone = current }: Props) {
+export function VersionSwitcher({ current, tone = current, testId = 'version-switcher' }: Props) {
+  const itemPrefix = testId === 'version-switcher' ? 'version' : `${testId}-version`
   return (
-    <nav className={`version-switcher tone-${tone}`} aria-label="Site versions" data-testid="version-switcher">
+    <nav className={`version-switcher tone-${tone}`} aria-label="Site versions" data-testid={testId}>
       {VERSIONS.map((item) => (
         <a
           key={item.id}
           href={versionHref(item.id)}
           className={item.id === current ? 'is-on' : ''}
           aria-current={item.id === current ? 'page' : undefined}
-          data-testid={`version-${item.id}`}
+          data-testid={`${itemPrefix}-${item.id}`}
         >
-          {item.label}
+          <span className="vs-full">{item.label}</span>
+          <span className="vs-short">{item.short}</span>
         </a>
       ))}
     </nav>

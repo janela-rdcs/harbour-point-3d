@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { MapCanvas } from '../../components/MapCanvas'
 import { AMENITIES, AMENITY_CATEGORIES } from '../../data/amenities'
 import { LISTINGS, fullAddress } from '../../data/listings'
-import { HOME_CAMERA } from '../../data/neighbourhoods'
+import { framedHomeCamera } from '../../data/neighbourhoods'
 import { imageUrl } from '../../lib/assets'
 import { audGuide } from '../../lib/format'
 import { EngineModal } from '../../shared/EngineModal'
@@ -26,12 +26,12 @@ const INTERIOR: ListingImage = {
   kind: 'interior',
 }
 
-const SUN_PATHS: { id: string; label: string; mood: Mood; time: number }[] = [
-  { id: 'morning', label: 'Morning East', mood: 'daylight', time: 0.12 },
-  { id: 'noon', label: 'Solar Noon', mood: 'daylight', time: 0.4 },
-  { id: 'golden', label: 'Golden West', mood: 'dusk', time: 0.62 },
-  { id: 'blue', label: 'Blue Hour', mood: 'dusk', time: 0.84 },
-  { id: 'night', label: 'Night', mood: 'night', time: 1 },
+const SUN_PATHS: { id: string; label: string; short: string; mood: Mood; time: number }[] = [
+  { id: 'morning', label: 'Morning East', short: 'Morning', mood: 'daylight', time: 0.12 },
+  { id: 'noon', label: 'Solar Noon', short: 'Noon', mood: 'daylight', time: 0.4 },
+  { id: 'golden', label: 'Golden West', short: 'Golden', mood: 'dusk', time: 0.62 },
+  { id: 'blue', label: 'Blue Hour', short: 'Blue', mood: 'dusk', time: 0.84 },
+  { id: 'night', label: 'Night', short: 'Night', mood: 'night', time: 1 },
 ]
 
 const RING_OPTIONS = [
@@ -41,12 +41,13 @@ const RING_OPTIONS = [
 ]
 
 export default function MonolithApp() {
-  const map = useHarbourMap({ mood: 'night', timeOfDay: 1, camera: HOME_CAMERA })
+  const map = useHarbourMap({ mood: 'night', timeOfDay: 1, camera: framedHomeCamera() })
   const [sunId, setSunId] = useState('night')
   const [rings, setRings] = useState<number[]>([300, 600, 1000])
   const [legalOpen, setLegalOpen] = useState(false)
   const [dossierOpen, setDossierOpen] = useState(false)
   const [focusId, setFocusId] = useState(LISTINGS[0].id)
+  const [mobileAmenities, setMobileAmenities] = useState(false)
   const visibleIds = useMemo(() => new Set(LISTINGS.map((item) => item.id)), [])
   const focus = LISTINGS.find((item) => item.id === (map.activeId ?? focusId)) ?? LISTINGS[0]
   const telemetry = listingTelemetry(focus)
@@ -81,7 +82,7 @@ export default function MonolithApp() {
         engineId={map.engineId}
         mood={map.mood}
         timeOfDay={map.timeOfDay}
-        camera={map.cameraRef.current}
+        camera={map.mountCamera}
         listings={LISTINGS}
         visibleIds={visibleIds}
         activeId={map.activeId}
@@ -99,6 +100,7 @@ export default function MonolithApp() {
           if (!amenity) return
           map.fly({ lng: amenity.lng, lat: amenity.lat, zoom: 16.8, pitch: 58, bearing: -10 }, 1800)
         }}
+        onOrbitStop={() => map.setOrbit(false)}
         onReady={() => map.setMapReady(true)}
         onError={(message) => {
           if (map.engineId === 'google') map.fallbackOpen3d(message)
@@ -108,7 +110,10 @@ export default function MonolithApp() {
       <header className="mono-header">
         <div>
           <div className="mono-kicker">Harbour & Point · Sales gallery</div>
-          <strong>Architectural Monolith</strong>
+          <strong>
+            <span className="mono-title-full">Architectural Monolith</span>
+            <span className="mono-title-short">Monolith</span>
+          </strong>
         </div>
         <VersionSwitcher current="monolith" />
         <div className="mono-engines">
@@ -118,8 +123,8 @@ export default function MonolithApp() {
       </header>
 
       <aside className="mono-rail">
-        <img src={MODEL.src} alt={MODEL.alt} className="mono-hero" />
-        <img src={INTERIOR.src} alt={INTERIOR.alt} className="mono-hero secondary" />
+        <img src={MODEL.src} alt={MODEL.alt} className="mono-hero" loading="eager" decoding="async" fetchPriority="high" />
+        <img src={INTERIOR.src} alt={INTERIOR.alt} className="mono-hero secondary" loading="lazy" decoding="async" />
         <div className="mono-list" data-testid="monolith-list">
           {LISTINGS.map((listing) => (
             <button
@@ -156,33 +161,48 @@ export default function MonolithApp() {
       </aside>
 
       <div className="mono-mobile-list" data-testid="monolith-mobile-list">
-        {LISTINGS.map((listing) => (
-          <button
-            key={listing.id}
-            type="button"
-            className={`chip ${focus.id === listing.id ? 'is-on' : ''}`}
-            data-testid={`mobile-card-${listing.id}`}
-            onClick={() => browse(listing.id)}
-          >
-            {listing.id}
-          </button>
-        ))}
-        <button className="cta" type="button" data-testid="mobile-open-dossier" onClick={() => openDossier(focus.id)}>Dossier</button>
-      </div>
-
-      <div className="mono-bottom">
-        <div className="sun-path" data-testid="sun-path">
-          {SUN_PATHS.map((item) => (
+        <div className="mono-mobile-chips">
+          {LISTINGS.map((listing) => (
             <button
-              key={item.id}
+              key={listing.id}
               type="button"
-              className={`chip ${sunId === item.id ? 'is-on' : ''}`}
-              data-testid={`sun-${item.id}`}
-              onClick={() => applySun(item.id)}
+              className={`chip ${focus.id === listing.id ? 'is-on' : ''}`}
+              data-testid={`mobile-card-${listing.id}`}
+              onClick={() => browse(listing.id)}
             >
-              {item.label}
+              {listing.id}
             </button>
           ))}
+        </div>
+        <div className="mono-mobile-actions">
+          <button className="cta" type="button" data-testid="mobile-open-dossier" onClick={() => openDossier(focus.id)}>Dossier</button>
+          <button
+            type="button"
+            className={`chip ${mobileAmenities || map.categories.length ? 'is-on' : ''}`}
+            data-testid="mobile-amenities"
+            onClick={() => setMobileAmenities((value) => !value)}
+          >
+            Amenities
+          </button>
+        </div>
+      </div>
+
+      <div className={`mono-bottom ${mobileAmenities ? 'show-amenities' : ''}`}>
+        <div className="sun-path" data-testid="sun-path">
+          <div className="sun-path-chips">
+            {SUN_PATHS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`chip ${sunId === item.id ? 'is-on' : ''}`}
+                data-testid={`sun-${item.id}`}
+                onClick={() => applySun(item.id)}
+              >
+                <span className="sun-full">{item.label}</span>
+                <span className="sun-short">{item.short}</span>
+              </button>
+            ))}
+          </div>
           <label className="font-mono sun-slider">
             Sun path
             <input

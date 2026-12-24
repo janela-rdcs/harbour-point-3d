@@ -1,11 +1,11 @@
 import type { Amenity, AmenityCategory } from '../types'
 
-export const AMENITY_CATEGORIES: { id: AmenityCategory; label: string; colour: string }[] = [
-  { id: 'parks', label: 'Parks & Foreshore', colour: '#355C50' },
-  { id: 'ferry', label: 'Ferry & Rail', colour: '#2F5F8A' },
-  { id: 'dining', label: 'Dining & Culture', colour: '#A44A36' },
-  { id: 'schools', label: 'Schools', colour: '#B8935A' },
-  { id: 'healthcare', label: 'Healthcare', colour: '#7A3E5C' },
+export const AMENITY_CATEGORIES: { id: AmenityCategory; label: string; short: string; colour: string }[] = [
+  { id: 'parks', label: 'Parks & Foreshore', short: 'Parks', colour: '#355C50' },
+  { id: 'ferry', label: 'Ferry & Rail', short: 'Ferry', colour: '#2F5F8A' },
+  { id: 'dining', label: 'Dining & Culture', short: 'Dining', colour: '#A44A36' },
+  { id: 'schools', label: 'Schools', short: 'Schools', colour: '#B8935A' },
+  { id: 'healthcare', label: 'Healthcare', short: 'Health', colour: '#7A3E5C' },
 ]
 
 export const AMENITIES: Amenity[] = [

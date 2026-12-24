@@ -12,6 +12,7 @@ import { circlePolygon } from '../lib/geo'
 import { aud } from '../lib/format'
 import { midpoint } from '../lib/format'
 import type { Amenity, AmenityCategory, CameraState, Listing, Mood } from '../types'
+import { easeInOutCubic, prefersReducedMotion } from '../shared/motion'
 import { buildHarbourStyle, moodPaint, TERRAIN_EXAGGERATION, timeOfDaySample } from './style'
 import type { EngineCallbacks, MapEngine } from './types'
 
@@ -30,6 +31,8 @@ export class MapLibreEngine implements MapEngine {
   private mood: Mood = 'daylight'
   private time = 0.4
   private orbitFrame = 0
+  private orbitLast = 0
+  private orbitStop: (() => void) | null = null
   private listings: Listing[] = []
   private visibleIds = new Set<string>()
   private activeId: string | null = null
@@ -39,6 +42,12 @@ export class MapLibreEngine implements MapEngine {
   private ringListing: Listing | null = null
   private ringRadii = [...RING_RADII]
   private styleReady = false
+  private collisionBound = false
+  private resolvingPins = false
+  private collisionFrame = 0
+  private collisionObserver: MutationObserver | null = null
+  private collisionSchedule: (() => void) | null = null
+  private collisionTimer = 0
 
   constructor(callbacks: EngineCallbacks) {
     this.callbacks = callbacks
@@ -97,9 +106,11 @@ export class MapLibreEngine implements MapEngine {
     this.syncMarkers()
     this.syncAmenities()
     this.syncRings()
+    this.bindPinCollisions()
     this.callbacks.onReady()
     window.__HP_MAP_READY = true
     window.__HP_ENGINE = 'maplibre'
+    this.collisionTimer = window.setTimeout(() => this.resolvePinCollisions(), 360)
   }
 
   destroy(): void {
@@ -110,20 +121,48 @@ export class MapLibreEngine implements MapEngine {
     this.map?.remove()
     this.map = null
     this.styleReady = false
+    this.collisionBound = false
+    this.collisionObserver?.disconnect()
+    this.collisionObserver = null
+    if (this.collisionSchedule) window.removeEventListener('resize', this.collisionSchedule)
+    this.collisionSchedule = null
+    if (this.collisionFrame) window.cancelAnimationFrame(this.collisionFrame)
+    this.collisionFrame = 0
+    if (this.collisionTimer) window.clearTimeout(this.collisionTimer)
+    this.collisionTimer = 0
     window.__HP_MAP_READY = false
   }
 
   flyTo(camera: CameraState, durationMs = 2200): void {
     this.stopOrbit()
-    this.map?.flyTo({
+    const map = this.map
+    if (!map) return
+    map.stop()
+    const padding = camera.zoom >= 16 ? this.viewPadding() : undefined
+    if (prefersReducedMotion() || durationMs <= 0) {
+      map.jumpTo({
+        center: [camera.lng, camera.lat],
+        zoom: camera.zoom,
+        pitch: camera.pitch,
+        bearing: camera.bearing,
+        padding,
+      })
+      this.schedulePinCollisions(80)
+      return
+    }
+    map.flyTo({
       center: [camera.lng, camera.lat],
       zoom: camera.zoom,
       pitch: camera.pitch,
       bearing: camera.bearing,
       duration: durationMs,
       essential: true,
-      curve: 1.35,
+      curve: 1.42,
+      easing: easeInOutCubic,
+      padding,
     })
+    map.once('moveend', () => this.resolvePinCollisions())
+    this.schedulePinCollisions(durationMs + 80)
   }
 
   getCamera(): CameraState {
@@ -224,25 +263,55 @@ export class MapLibreEngine implements MapEngine {
   startOrbit(target?: { lng: number; lat: number }): void {
     this.stopOrbit()
     const map = this.map
-    if (!map) return
+    if (!map || prefersReducedMotion()) return
+    map.stop()
     if (target) {
-      map.easeTo({ center: [target.lng, target.lat], duration: 600 })
+      map.easeTo({
+        center: [target.lng, target.lat],
+        duration: 640,
+        easing: easeInOutCubic,
+        essential: true,
+      })
     }
-    const step = () => {
+    this.orbitLast = 0
+    const step = (now: number) => {
       if (!this.map) return
-      this.map.setBearing(this.map.getBearing() + 0.18)
+      const dt = this.orbitLast ? Math.min(34, now - this.orbitLast) : 16.7
+      this.orbitLast = now
+      this.map.setBearing(this.map.getBearing() + dt * 0.0108)
       this.orbitFrame = window.requestAnimationFrame(step)
     }
     this.orbitFrame = window.requestAnimationFrame(step)
-    const stop = () => this.stopOrbit()
-    map.once('mousedown', stop)
-    map.once('touchstart', stop)
-    map.once('wheel', stop)
+    const stop = () => {
+      this.stopOrbit()
+      this.callbacks.onOrbitStop?.()
+    }
+    this.orbitStop = stop
+    map.on('mousedown', stop)
+    map.on('touchstart', stop)
+    map.on('wheel', stop)
+    map.on('dragstart', stop)
+    map.on('rotatestart', stop)
+    map.on('pitchstart', stop)
+    map.getCanvas().addEventListener('pointerdown', stop)
   }
 
   stopOrbit(): void {
     if (this.orbitFrame) window.cancelAnimationFrame(this.orbitFrame)
     this.orbitFrame = 0
+    this.orbitLast = 0
+    const map = this.map
+    const stop = this.orbitStop
+    if (map && stop) {
+      map.off('mousedown', stop)
+      map.off('touchstart', stop)
+      map.off('wheel', stop)
+      map.off('dragstart', stop)
+      map.off('rotatestart', stop)
+      map.off('pitchstart', stop)
+      map.getCanvas().removeEventListener('pointerdown', stop)
+    }
+    this.orbitStop = null
   }
 
   resize(): void {
@@ -423,8 +492,209 @@ export class MapLibreEngine implements MapEngine {
       el.style.display = visible ? 'flex' : 'none'
       el.classList.toggle('is-active', active)
       el.classList.toggle('is-hover', hover)
-      el.innerHTML = `<span class="hp-footprint-mark" aria-hidden="true"></span><span class="hp-pin-id">${listing.id}</span><span class="hp-pin-price">${aud(midpoint(listing.priceMin, listing.priceMax), true)}</span>`
+      if (!el.querySelector('.hp-pin-price')) {
+        el.innerHTML = `<span class="hp-footprint-mark" aria-hidden="true"></span><span class="hp-pin-id">${listing.id}</span><span class="hp-pin-price">${aud(midpoint(listing.priceMin, listing.priceMax), true)}</span>`
+      }
     }
+    this.resolvePinCollisions()
+    window.requestAnimationFrame(() => this.resolvePinCollisions())
+  }
+
+  private bindPinCollisions(): void {
+    const map = this.map
+    if (!map || this.collisionBound) return
+    this.collisionBound = true
+    const schedule = () => {
+      if (this.collisionFrame) return
+      this.collisionFrame = window.requestAnimationFrame(() => {
+        this.collisionFrame = 0
+        this.resolvePinCollisions()
+      })
+    }
+    this.collisionSchedule = schedule
+    map.on('moveend', schedule)
+    map.on('idle', schedule)
+    map.on('resize', schedule)
+    window.addEventListener('resize', schedule)
+    this.collisionObserver = new MutationObserver(schedule)
+    this.collisionObserver.observe(document.body, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+      attributeFilter: ['class', 'data-mobile-view', 'hidden'],
+    })
+  }
+
+  private schedulePinCollisions(delayMs = 0): void {
+    if (this.collisionTimer) window.clearTimeout(this.collisionTimer)
+    this.collisionTimer = window.setTimeout(() => {
+      this.collisionTimer = 0
+      this.resolvePinCollisions()
+    }, delayMs)
+  }
+
+  private resolvePinCollisions(): void {
+    const map = this.map
+    if (!map || this.resolvingPins) return
+    this.resolvingPins = true
+    try {
+      this.layoutPins(map)
+    } finally {
+      this.resolvingPins = false
+    }
+  }
+
+  private layoutPins(map: MapLibreMap): void {
+    const markers = [...this.listingMarkers.entries()]
+      .filter(([id]) => this.visibleIds.has(id))
+      .map(([id, marker]) => ({ id, marker }))
+    for (const item of markers) item.marker.setOffset([0, 0])
+
+    const host = map.getContainer().getBoundingClientRect()
+    const pad = 8
+    const gap = 8
+    const ranked = markers
+      .map((item) => {
+        const rect = item.marker.getElement().getBoundingClientRect()
+        return { ...item, x: rect.left, y: rect.top }
+      })
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+
+    const hud = this.hudBlockers().map((rect) => this.padRect(rect, 10))
+    const placed: DOMRect[] = []
+    const overlapArea = (a: DOMRect, b: DOMRect) => {
+      const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left) + gap)
+      const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) + gap)
+      const separated =
+        a.right + gap <= b.left || b.right + gap <= a.left || a.bottom + gap <= b.top || b.bottom + gap <= a.top
+      return separated ? 0 : x * y
+    }
+    const hitsHud = (rect: DOMRect) => hud.reduce((sum, other) => sum + overlapArea(rect, other), 0)
+    const hitsPins = (rect: DOMRect) => placed.reduce((sum, other) => sum + overlapArea(rect, other), 0)
+    const inHost = (rect: DOMRect) =>
+      rect.left >= host.left + pad &&
+      rect.right <= host.right - pad &&
+      rect.top >= host.top + pad &&
+      rect.bottom <= host.bottom - pad
+
+    for (const item of ranked) {
+      const el = item.marker.getElement()
+      el.style.visibility = 'visible'
+      el.style.pointerEvents = 'auto'
+      item.marker.setOffset([0, 0])
+      const origin = el.getBoundingClientRect()
+      const stepX = Math.max(18, origin.width * 0.55)
+      const stepY = Math.max(16, origin.height * 0.55)
+      const candidates: Array<[number, number]> = [[0, 0]]
+      for (const blocker of hud) {
+        candidates.push(
+          [blocker.right + gap - origin.left, 0],
+          [blocker.left - gap - origin.right, 0],
+          [0, blocker.top - gap - origin.bottom],
+          [0, blocker.bottom + gap - origin.top],
+        )
+      }
+      for (let ring = 1; ring <= 16; ring += 1) {
+        candidates.push(
+          [stepX * ring, 0],
+          [-stepX * ring, 0],
+          [0, -stepY * ring],
+          [0, stepY * ring],
+          [stepX * ring, -stepY * ring],
+          [-stepX * ring, -stepY * ring],
+          [stepX * ring, stepY * ring],
+          [-stepX * ring, stepY * ring],
+        )
+      }
+      let chosen: { rect: DOMRect; offset: [number, number]; score: number } | null = null
+      for (const offset of candidates) {
+        item.marker.setOffset(offset)
+        const rect = el.getBoundingClientRect()
+        if (!inHost(rect) && (offset[0] !== 0 || offset[1] !== 0)) continue
+        const score = hitsHud(rect) * 48 + hitsPins(rect) + (inHost(rect) ? 0 : 1_000_000)
+        if (!chosen || score < chosen.score) chosen = { rect, offset, score }
+        if (score === 0) break
+      }
+      const next = chosen ?? { rect: origin, offset: [0, 0] as [number, number], score: 0 }
+      item.marker.setOffset(next.offset)
+      const placedRect = el.getBoundingClientRect()
+      const blocked = hitsHud(placedRect) > 0
+      el.style.visibility = blocked ? 'hidden' : 'visible'
+      el.style.pointerEvents = blocked ? 'none' : 'auto'
+      if (!blocked) placed.push(placedRect)
+    }
+  }
+
+  private viewPadding(): { top: number; right: number; bottom: number; left: number } {
+    const map = this.map
+    if (!map) return { top: 16, right: 16, bottom: 16, left: 16 }
+    const host = map.getContainer().getBoundingClientRect()
+    const pad = { top: 18, right: 18, bottom: 18, left: 18 }
+    for (const rect of this.hudBlockers()) {
+      const overlapX = Math.min(rect.right, host.right) - Math.max(rect.left, host.left)
+      const overlapY = Math.min(rect.bottom, host.bottom) - Math.max(rect.top, host.top)
+      if (overlapX < 48 || overlapY < 10) continue
+      if (rect.top <= host.top + 10) pad.top = Math.max(pad.top, rect.bottom - host.top + 14)
+      if (rect.bottom >= host.bottom - 10) pad.bottom = Math.max(pad.bottom, host.bottom - rect.top + 14)
+      if (rect.height > host.height * 0.38 && rect.left <= host.left + 10) {
+        pad.left = Math.max(pad.left, rect.right - host.left + 14)
+      }
+      if (rect.height > host.height * 0.38 && rect.right >= host.right - 10) {
+        pad.right = Math.max(pad.right, host.right - rect.left + 14)
+      }
+    }
+    const maxV = Math.max(24, host.height * 0.38)
+    const maxH = Math.max(24, host.width * 0.38)
+    return {
+      top: Math.min(pad.top, maxV),
+      right: Math.min(pad.right, maxH),
+      bottom: Math.min(pad.bottom, maxV),
+      left: Math.min(pad.left, maxH),
+    }
+  }
+
+  private hudBlockers(): DOMRect[] {
+    const selectors = [
+      '.hud-header',
+      '.pills-row',
+      '.mood-cluster',
+      '.rail',
+      '.drawer',
+      '.bottom-hud',
+      '.mono-header',
+      '.mono-rail',
+      '.mono-hud',
+      '.mono-bottom',
+      '.mono-mobile-list',
+      '.pav-chrome',
+      '.pav-story',
+      '.pav-cards',
+      '.pav-amenities',
+      '.editorial-mobile-bar',
+      '.editorial-story',
+      '.editorial-map-caption',
+      '.editorial-map-dock',
+      '.property-dossier',
+      '.legal-footer',
+      '.maplibregl-ctrl-group',
+      '.maplibregl-ctrl-attrib',
+    ]
+    const blockers: DOMRect[] = []
+    for (const selector of selectors) {
+      for (const el of document.querySelectorAll(selector)) {
+        if (!(el instanceof HTMLElement)) continue
+        const style = getComputedStyle(el)
+        if (style.display === 'none' || style.visibility === 'hidden') continue
+        const rect = el.getBoundingClientRect()
+        if (rect.width < 8 || rect.height < 8) continue
+        blockers.push(rect)
+      }
+    }
+    return blockers
+  }
+
+  private padRect(rect: DOMRect, pad: number): DOMRect {
+    return new DOMRect(rect.left - pad, rect.top - pad, rect.width + pad * 2, rect.height + pad * 2)
   }
 
   private syncAmenities(): void {

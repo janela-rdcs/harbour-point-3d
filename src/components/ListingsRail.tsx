@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { fullAddress } from '../data/listings'
 import { audGuide } from '../lib/format'
 import type { Filters, Listing, PropertyType, LifestyleTag } from '../types'
@@ -40,14 +41,18 @@ export function ListingsRail({
       : [...filters.tags, tag]
     onFilters({ ...filters, tags })
   }
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersActive = Boolean(
+    filters.query || filters.beds || filters.types.length || filters.tags.length || filters.priceMin > 1500000 || filters.priceMax < 12000000,
+  )
 
   return (
     <aside className={`rail glass ${collapsed ? 'is-collapsed' : ''}`} data-testid="listings-rail">
       <div className="rail-head">
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+        <div className="rail-head-row">
           <div>
-            <div className="font-display" style={{ fontSize: 22 }}>Harbour listings</div>
-            <div className="font-mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+            <div className="font-display rail-title">Harbour listings</div>
+            <div className="font-mono rail-kicker">
               {listings.length} concept homes · placeholder only
             </div>
           </div>
@@ -61,81 +66,95 @@ export function ListingsRail({
           </button>
         </div>
         {!collapsed && (
-          <div style={{ marginTop: 10 }}>
+          <div className="rail-tools">
             <input
+              className="rail-search"
               value={filters.query}
               onChange={(event) => onFilters({ ...filters, query: event.target.value })}
               placeholder="Search street, suburb or HP-0…"
               aria-label="Search listings"
-              style={{ width: '100%', borderRadius: 10, border: '1px solid var(--line)', padding: '8px 10px', background: 'transparent', color: 'inherit' }}
             />
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <label className="font-mono" style={{ fontSize: 11, flex: 1 }}>
-                From {Math.round(filters.priceMin / 1_000_000 * 10) / 10}m
-                <input
-                  type="range"
-                  min={1500000}
-                  max={12000000}
-                  step={50000}
-                  value={filters.priceMin}
-                  onChange={(event) => onFilters({ ...filters, priceMin: Number(event.target.value) })}
-                  style={{ width: '100%' }}
-                />
-              </label>
-              <label className="font-mono" style={{ fontSize: 11, flex: 1 }}>
-                To {Math.round(filters.priceMax / 1_000_000 * 10) / 10}m
-                <input
-                  type="range"
-                  min={1500000}
-                  max={12000000}
-                  step={50000}
-                  value={filters.priceMax}
-                  onChange={(event) => onFilters({ ...filters, priceMax: Number(event.target.value) })}
-                  style={{ width: '100%' }}
-                />
-              </label>
+            <div className="rail-tool-row">
+              <button
+                type="button"
+                className={`chip ${filtersOpen || filtersActive ? 'is-on' : ''}`}
+                data-testid="rail-filters-toggle"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((value) => !value)}
+              >
+                {filtersOpen ? 'Hide filters' : 'Filters'}
+              </button>
+              <select
+                className="rail-sort"
+                value={filters.sort}
+                aria-label="Sort listings"
+                onChange={(event) => onFilters({ ...filters, sort: event.target.value as Filters['sort'] })}
+              >
+                <option value="price-asc">Price · low to high</option>
+                <option value="price-desc">Price · high to low</option>
+                <option value="beds-desc">Bedrooms</option>
+              </select>
             </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-              {[2, 3, 4, 5].map((beds) => (
-                <button
-                  key={beds}
-                  type="button"
-                  className={`chip ${filters.beds === beds ? 'is-on' : ''}`}
-                  onClick={() => onFilters({ ...filters, beds: filters.beds === beds ? 0 : beds })}
-                >
-                  {beds}+ bed
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-              {TYPES.map((type) => (
-                <button key={type} type="button" className={`chip ${filters.types.includes(type) ? 'is-on' : ''}`} onClick={() => toggleType(type)}>
-                  {type}
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-              {TAGS.map((tag) => (
-                <button key={tag} type="button" className={`chip ${filters.tags.includes(tag) ? 'is-on' : ''}`} onClick={() => toggleTag(tag)}>
-                  {tag}
-                </button>
-              ))}
-            </div>
-            <select
-              value={filters.sort}
-              onChange={(event) => onFilters({ ...filters, sort: event.target.value as Filters['sort'] })}
-              style={{ marginTop: 8, width: '100%', borderRadius: 10, padding: 8, background: 'transparent', color: 'inherit', border: '1px solid var(--line)' }}
-            >
-              <option value="price-asc">Price · low to high</option>
-              <option value="price-desc">Price · high to low</option>
-              <option value="beds-desc">Bedrooms</option>
-            </select>
+            {filtersOpen && (
+              <div className="rail-filters" data-testid="rail-filters">
+                <div className="rail-price">
+                  <label className="font-mono">
+                    From {Math.round(filters.priceMin / 1_000_000 * 10) / 10}m
+                    <input
+                      type="range"
+                      min={1500000}
+                      max={12000000}
+                      step={50000}
+                      value={filters.priceMin}
+                      onChange={(event) => onFilters({ ...filters, priceMin: Number(event.target.value) })}
+                    />
+                  </label>
+                  <label className="font-mono">
+                    To {Math.round(filters.priceMax / 1_000_000 * 10) / 10}m
+                    <input
+                      type="range"
+                      min={1500000}
+                      max={12000000}
+                      step={50000}
+                      value={filters.priceMax}
+                      onChange={(event) => onFilters({ ...filters, priceMax: Number(event.target.value) })}
+                    />
+                  </label>
+                </div>
+                <div className="rail-chip-row">
+                  {[2, 3, 4, 5].map((beds) => (
+                    <button
+                      key={beds}
+                      type="button"
+                      className={`chip ${filters.beds === beds ? 'is-on' : ''}`}
+                      onClick={() => onFilters({ ...filters, beds: filters.beds === beds ? 0 : beds })}
+                    >
+                      {beds}+ bed
+                    </button>
+                  ))}
+                </div>
+                <div className="rail-chip-row">
+                  {TYPES.map((type) => (
+                    <button key={type} type="button" className={`chip ${filters.types.includes(type) ? 'is-on' : ''}`} onClick={() => toggleType(type)}>
+                      {type}
+                    </button>
+                  ))}
+                </div>
+                <div className="rail-chip-row">
+                  {TAGS.map((tag) => (
+                    <button key={tag} type="button" className={`chip ${filters.tags.includes(tag) ? 'is-on' : ''}`} onClick={() => toggleTag(tag)}>
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
       {!collapsed && (
         <div className="rail-body">
-          {listings.map((listing) => (
+          {listings.map((listing, index) => (
             <button
               key={listing.id}
               type="button"
@@ -145,7 +164,13 @@ export function ListingsRail({
               onMouseLeave={() => onHover(null)}
               onClick={() => onSelect(listing.id)}
             >
-              <img src={listing.images[0].src} alt="" />
+              <img
+                src={listing.images[0].src}
+                alt=""
+                loading={index === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                fetchPriority={index === 0 ? 'high' : 'auto'}
+              />
               <span>
                 <span className="badge">Placeholder listing — concept only</span>
                 <strong style={{ display: 'block', marginTop: 4 }}>{fullAddress(listing)}</strong>

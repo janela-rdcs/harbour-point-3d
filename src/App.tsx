@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AMENITIES, AMENITY_CATEGORIES } from './data/amenities'
 import { LISTINGS, listingById } from './data/listings'
-import { HOME_CAMERA, INTRO_MID, INTRO_START, NEIGHBOURHOODS, PILL_NEIGHBOURHOODS, TOUR_STOPS } from './data/neighbourhoods'
+import { HOME_CAMERA, INTRO_MID, INTRO_START, NEIGHBOURHOODS, PILL_NEIGHBOURHOODS, TOUR_STOPS, framedHomeCamera } from './data/neighbourhoods'
 import { ListingsRail } from './components/ListingsRail'
 import { MapCanvas } from './components/MapCanvas'
 import { Overlays } from './components/Overlays'
@@ -11,6 +11,7 @@ import { imageUrl } from './lib/assets'
 import { VersionSwitcher } from './shared/VersionSwitcher'
 import { midpoint } from './lib/format'
 import type { MapEngine } from './map/types'
+import { prefersReducedMotion } from './shared/motion'
 import { clearSessionGoogleKey, readGoogleKey, writeSessionGoogleKey } from './map/types'
 import type {
   AmenityCategory,
@@ -34,10 +35,6 @@ const DEFAULT_FILTERS: Filters = {
   viewlines: [],
   neighbourhood: 'all',
   sort: 'price-asc',
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 function qaMode(): boolean {
@@ -70,7 +67,8 @@ export default function App() {
   const [googleKeyDraft, setGoogleKeyDraft] = useState('')
   const [toast, setToast] = useState<string | null>(null)
   const engineRef = useRef<MapEngine | null>(null)
-  const cameraRef = useRef(intro ? INTRO_START : HOME_CAMERA)
+  const [mountCamera] = useState(() => (intro ? INTRO_START : framedHomeCamera()))
+  const cameraRef = useRef(mountCamera)
   const tourTimer = useRef<number>(0)
 
   const selected = activeId ? listingById(activeId) ?? null : null
@@ -105,7 +103,7 @@ export default function App() {
 
   const fly = useCallback((camera: typeof HOME_CAMERA, duration = 2200) => {
     cameraRef.current = camera
-    engineRef.current?.flyTo(camera, duration)
+    engineRef.current?.flyTo(camera, prefersReducedMotion() ? 0 : duration)
   }, [])
 
   const selectListing = useCallback((id: string) => {
@@ -135,7 +133,7 @@ export default function App() {
     }
     setOrbit(false)
     if (preset === 'aerial') {
-      fly({ ...HOME_CAMERA, zoom: 14.8, pitch: 40, bearing: -12 })
+      fly({ ...framedHomeCamera(), zoom: 14.8, pitch: 40, bearing: -12 })
     } else if (preset === 'street') {
       const target = selected ?? { lng: HOME_CAMERA.lng, lat: HOME_CAMERA.lat }
       fly({ lng: target.lng, lat: target.lat, zoom: 17.2, pitch: 72, bearing: -20 })
@@ -167,7 +165,7 @@ export default function App() {
   useEffect(() => {
     if (!mapReady || !intro) return
     const t1 = window.setTimeout(() => fly(INTRO_MID, 2800), 400)
-    const t2 = window.setTimeout(() => fly(HOME_CAMERA, 3200), 3400)
+    const t2 = window.setTimeout(() => fly(framedHomeCamera(), 3200), 3400)
     const t3 = window.setTimeout(() => setIntro(false), 7000)
     return () => {
       window.clearTimeout(t1)
@@ -214,7 +212,7 @@ export default function App() {
         engineId={engineId}
         mood={mood}
         timeOfDay={timeOfDay}
-        camera={cameraRef.current}
+        camera={mountCamera}
         listings={LISTINGS}
         visibleIds={visibleIds}
         activeId={activeId}
@@ -233,6 +231,7 @@ export default function App() {
           if (!amenity) return
           fly({ lng: amenity.lng, lat: amenity.lat, zoom: 16.8, pitch: 58, bearing: -10 }, 1800)
         }}
+        onOrbitStop={() => setOrbit(false)}
         onReady={() => setMapReady(true)}
         onError={(message) => {
           if (engineId === 'google') fallbackOpen3d(message)
@@ -243,7 +242,7 @@ export default function App() {
 
       {intro && (
         <div className="intro" style={{ ['--intro-image' as string]: `url(${imageUrl('12-sydney-harbour-editorial.webp')})` }}>
-          <button className="ghost skip-intro" type="button" data-testid="skip-intro" onClick={() => { setIntro(false); fly(HOME_CAMERA, 800) }}>
+          <button className="ghost skip-intro" type="button" data-testid="skip-intro" onClick={() => { setIntro(false); fly(framedHomeCamera(), 800) }}>
             Skip intro
           </button>
           <div>
@@ -258,12 +257,27 @@ export default function App() {
         <Wordmark />
         <VersionSwitcher current="classic" />
         <nav className="nav-links">
-          <button type="button" className="is-on">3D Map Explorer</button>
+          <button type="button" className="is-on">
+            <span className="nav-full">3D Map Explorer</span>
+            <span className="nav-short">Map</span>
+          </button>
           <button type="button" onClick={() => setOverlay('listings-grid')}>Listings</button>
-          <button type="button" onClick={() => setOverlay('neighbourhoods')}>Neighbourhood Guide</button>
-          <button type="button" onClick={() => setOverlay('buyers')}>Buyers & NSW Stamp Duty Guide</button>
-          <button type="button" onClick={() => setOverlay('appraisal')}>Private Appraisal</button>
-          <button type="button" onClick={() => { setLegalDoc('disclaimer'); setOverlay('legal') }}>Legal / Compliance Drafts</button>
+          <button type="button" onClick={() => setOverlay('neighbourhoods')}>
+            <span className="nav-full">Neighbourhood Guide</span>
+            <span className="nav-short">Neighbourhoods</span>
+          </button>
+          <button type="button" onClick={() => setOverlay('buyers')}>
+            <span className="nav-full">Buyers & NSW Stamp Duty Guide</span>
+            <span className="nav-short">Stamp duty</span>
+          </button>
+          <button type="button" onClick={() => setOverlay('appraisal')}>
+            <span className="nav-full">Private Appraisal</span>
+            <span className="nav-short">Appraisal</span>
+          </button>
+          <button type="button" onClick={() => { setLegalDoc('disclaimer'); setOverlay('legal') }}>
+            <span className="nav-full">Legal / Compliance Drafts</span>
+            <span className="nav-short">Legal</span>
+          </button>
         </nav>
         <div className="header-tools">
           <button type="button" className={`chip ${engineId === 'maplibre' ? 'is-on' : ''}`} data-testid="engine-open3d" onClick={() => setEngineId('maplibre')}>Open 3D</button>
@@ -320,7 +334,8 @@ export default function App() {
             className={`chip ${filters.neighbourhood === item.id || (item.id === 'harbour' && filters.neighbourhood === 'all') ? 'is-on' : ''}`}
             onClick={() => flyNeighbourhood(item.id)}
           >
-            {item.label}
+            <span className="pill-full">{item.label}</span>
+            <span className="pill-short">{item.short ?? item.label}</span>
           </button>
         ))}
       </div>
@@ -353,6 +368,8 @@ export default function App() {
 
       <div className={`bottom-hud ${mobilePanel ? `show-${mobilePanel}` : ''}`}>
         <div className="hud-cluster glass presets-cluster">
+          <button type="button" className={`chip mobile-only ${engineId === 'maplibre' ? 'is-on' : ''}`} data-testid="mobile-engine-open3d" onClick={() => setEngineId('maplibre')}>Open 3D</button>
+          <button type="button" className={`chip mobile-only ${engineId === 'google' ? 'is-on' : ''}`} data-testid="mobile-engine-google" onClick={requestGoogle}>Photoreal 3D</button>
           <button type="button" className="preset-btn" data-testid="preset-aerial" onClick={() => runPreset('aerial')}>Aerial Overview</button>
           <button type="button" className="preset-btn" data-testid="preset-street" onClick={() => runPreset('street')}>Street-Level Pitch</button>
           <button type="button" className={`preset-btn ${orbit ? 'is-on' : ''}`} data-testid="preset-orbit" onClick={() => runPreset('orbit')}>360° Orbit</button>

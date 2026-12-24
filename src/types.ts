@@ -89,6 +89,7 @@ export interface Amenity {
 export interface Neighbourhood {
   id: NeighbourhoodId
   label: string
+  short?: string
   lat: number
   lng: number
   zoom: number

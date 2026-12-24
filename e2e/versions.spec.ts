@@ -86,6 +86,11 @@ for (const route of [
 
     await expect(page.getByTestId('property-drawer')).toBeVisible()
     await expect(page.getByTestId('drawer-hero')).toBeVisible()
+    await expect(page.getByTestId('drawer-hero')).toHaveAttribute('src', /01-kirribilli-waterfront-ext/)
+    await page.waitForFunction(() => {
+      const img = document.querySelector('[data-testid="drawer-hero"]')
+      return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0 && getComputedStyle(img).opacity === '1'
+    })
     await expect(page.getByTestId('duty-result')).toBeVisible()
     await page.waitForTimeout(1800)
     await page.screenshot({
@@ -106,6 +111,11 @@ for (const route of [
     await page.waitForTimeout(2200)
     const ratio = await clearMapRatio(page)
     expect(ratio).toBeGreaterThanOrEqual(route.name === 'editorial' ? 0.28 : 0.42)
+    if (route.name === 'pavilion') {
+      await expect(page.getByTestId('chapter-inspection')).toBeVisible()
+      const inspect = await page.getByTestId('chapter-inspection').boundingBox()
+      expect(inspect && inspect.x + inspect.width).toBeLessThanOrEqual(390)
+    }
     await page.screenshot({
       path: path.join(artifacts, `${route.name}_mobile.png`),
       fullPage: false,
@@ -114,7 +124,43 @@ for (const route of [
     expect(issues.errors, issues.errors.join('\n')).toEqual([])
     expect(issues.missing, issues.missing.join('\n')).toEqual([])
   })
+
+  test(`${route.name} tablet visual QA`, async ({ page }) => {
+    const issues = await collectIssues(page)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await page.goto(`${route.path}?qa=1`)
+    await assertMap(page)
+    await page.waitForTimeout(1800)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
+    expect(overflow).toBeFalsy()
+    await page.screenshot({
+      path: path.join(artifacts, `${route.name}_tablet.png`),
+      fullPage: false,
+      animations: 'disabled',
+    })
+    expect(issues.errors, issues.errors.join('\n')).toEqual([])
+    expect(issues.missing, issues.missing.join('\n')).toEqual([])
+  })
 }
+
+test('editorial mobile story to map dossier', async ({ page }) => {
+  const issues = await collectIssues(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/editorial/?qa=1')
+  await assertMap(page)
+  await page.getByTestId('view-story').click()
+  await page.getByTestId('card-HP-01').click()
+  await expect(page.getByTestId('editorial-map-dock')).toBeVisible()
+  await page.getByTestId('open-dossier').click()
+  await expect(page.getByTestId('property-drawer')).toBeVisible()
+  await expect(page.getByTestId('drawer-hero')).toHaveAttribute('src', /01-kirribilli-waterfront-ext/)
+  await page.waitForFunction(() => {
+    const img = document.querySelector('[data-testid="drawer-hero"]')
+    return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0 && getComputedStyle(img).opacity === '1'
+  })
+  expect(issues.errors, issues.errors.join('\n')).toEqual([])
+  expect(issues.missing, issues.missing.join('\n')).toEqual([])
+})
 
 test('classic smoke check and version switcher', async ({ page }) => {
   const issues = await collectIssues(page)

@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MapCanvas } from '../../components/MapCanvas'
 import { AMENITIES, AMENITY_CATEGORIES } from '../../data/amenities'
 import { LISTINGS, fullAddress } from '../../data/listings'
-import { NEIGHBOURHOODS } from '../../data/neighbourhoods'
+import { framedHomeCamera, NEIGHBOURHOODS } from '../../data/neighbourhoods'
 import { imageUrl } from '../../lib/assets'
 import { audGuide } from '../../lib/format'
 import { EngineModal } from '../../shared/EngineModal'
 import { LegalFooter, LegalSheet } from '../../shared/LegalSheet'
 import { PropertyDossier } from '../../shared/PropertyDossier'
 import { useHarbourMap } from '../../shared/useHarbourMap'
+import { prefersReducedMotion } from '../../shared/motion'
 import { VersionSwitcher } from '../../shared/VersionSwitcher'
 import type { CameraState, ListingImage, Mood } from '../../types'
 import '../../shared/shared-chrome.css'
@@ -29,6 +30,7 @@ interface Chapter {
   id: string
   index: string
   title: string
+  short: string
   copy: string
   image: ListingImage
   camera: CameraState
@@ -39,10 +41,31 @@ interface Chapter {
 
 const hood = (id: string) => NEIGHBOURHOODS.find((item) => item.id === id)!
 
+function compactViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < 980
+}
+
+function arrivalCamera(): CameraState {
+  if (compactViewport()) return framedHomeCamera()
+  return CHAPTERS[0].camera
+}
+
+function chapterCamera(chapter: Chapter): CameraState {
+  if (chapter.id === 'arrival') return arrivalCamera()
+  if (!compactViewport()) return chapter.camera
+  const phone = window.innerWidth < 500
+  return {
+    ...chapter.camera,
+    zoom: Math.min(chapter.camera.zoom, phone ? 14.55 : 15.15),
+    pitch: Math.min(chapter.camera.pitch, phone ? 56 : 60),
+  }
+}
+
 const CHAPTERS: Chapter[] = [
   {
     id: 'arrival',
     index: '01',
+    short: 'Arrival',
     title: 'Harbour Arrival',
     copy: 'A cinematic approach across the water toward Kirribilli and the Lower North Shore ridge.',
     image: ARRIVAL,
@@ -54,6 +77,7 @@ const CHAPTERS: Chapter[] = [
   {
     id: 'bridge',
     index: '02',
+    short: 'Bridge',
     title: 'Bridge-View Residences',
     copy: 'Concept homes whose viewlines hold the Opera House, the Bridge, or both.',
     image: DUSK,
@@ -65,6 +89,7 @@ const CHAPTERS: Chapter[] = [
   {
     id: 'lavender',
     index: '03',
+    short: 'Lavender',
     title: 'Lavender Bay & Village',
     copy: 'Village apartments, Federation sandstone and the Lavender Bay ridge.',
     image: {
@@ -80,6 +105,7 @@ const CHAPTERS: Chapter[] = [
   {
     id: 'waterfront',
     index: '04',
+    short: 'Estate',
     title: 'Waterfront Estates',
     copy: 'Harbourfront houses and pavilion studies on Kirribilli and Neutral Bay.',
     image: {
@@ -95,6 +121,7 @@ const CHAPTERS: Chapter[] = [
   {
     id: 'inspection',
     index: '05',
+    short: 'Inspect',
     title: 'Private Inspection',
     copy: 'Street-level pitch for a private viewing request. Concept only — nothing is sent.',
     image: DUSK,
@@ -106,13 +133,22 @@ const CHAPTERS: Chapter[] = [
 ]
 
 export default function PavilionApp() {
-  const map = useHarbourMap({ mood: 'daylight', timeOfDay: 0.34, camera: CHAPTERS[0].camera })
+  const map = useHarbourMap({ mood: 'daylight', timeOfDay: 0.34, camera: arrivalCamera() })
   const [chapterIndex, setChapterIndex] = useState(0)
   const [legalOpen, setLegalOpen] = useState(false)
   const [dossierOpen, setDossierOpen] = useState(false)
   const chapter = CHAPTERS[chapterIndex]
   const chapterListings = LISTINGS.filter((item) => chapter.listingIds.includes(item.id))
   const visibleIds = useMemo(() => new Set(LISTINGS.map((item) => item.id)), [])
+
+  useEffect(() => {
+    const chip = document.querySelector(`[data-testid="chapter-${chapter.id}"]`)
+    chip?.scrollIntoView({
+      inline: 'nearest',
+      block: 'nearest',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    })
+  }, [chapter.id])
 
   const goChapter = (index: number) => {
     const next = CHAPTERS[(index + CHAPTERS.length) % CHAPTERS.length]
@@ -122,7 +158,7 @@ export default function PavilionApp() {
     map.setOrbit(false)
     map.setMood(next.mood)
     map.setTimeOfDay(next.time)
-    map.fly(next.camera, 2800)
+    map.fly(chapterCamera(next), 2800)
   }
 
   const openListing = (id: string) => {
@@ -136,7 +172,7 @@ export default function PavilionApp() {
         engineId={map.engineId}
         mood={map.mood}
         timeOfDay={map.timeOfDay}
-        camera={map.cameraRef.current}
+        camera={map.mountCamera}
         listings={LISTINGS}
         visibleIds={visibleIds}
         activeId={map.activeId}
@@ -153,19 +189,24 @@ export default function PavilionApp() {
           if (!amenity) return
           map.fly({ lng: amenity.lng, lat: amenity.lat, zoom: 16.8, pitch: 58, bearing: -10 }, 1800)
         }}
+        onOrbitStop={() => map.setOrbit(false)}
         onReady={() => {
           map.setMapReady(true)
-          map.fly(CHAPTERS[0].camera, 1600)
+          map.fly(arrivalCamera(), 1600)
         }}
         onError={(message) => {
           if (map.engineId === 'google') map.fallbackOpen3d(message)
         }}
       />
 
+      <div className="pav-chrome">
       <header className="pav-header frost">
         <div>
           <div className="pav-kicker">Harbour & Point · Cinematic</div>
-          <strong>Harbour Pavilion</strong>
+          <strong>
+            <span className="pav-title-full">Harbour Pavilion</span>
+            <span className="pav-title-short">Pavilion</span>
+          </strong>
         </div>
         <VersionSwitcher current="pavilion" />
         <div className="pav-engines">
@@ -184,13 +225,16 @@ export default function PavilionApp() {
             data-testid={`chapter-${item.id}`}
             onClick={() => goChapter(index)}
           >
-            {item.index} {item.title}
+            <span className="pav-chapter-index">{item.index}</span>
+            <span className="pav-chapter-full">{item.title}</span>
+            <span className="pav-chapter-short">{item.short}</span>
           </button>
         ))}
       </nav>
+      </div>
 
       <article className="pav-story frost" data-testid="chapter-card">
-        <img src={chapter.image.src} alt={chapter.image.alt} />
+        <img src={chapter.image.src} alt={chapter.image.alt} loading="eager" decoding="async" fetchPriority="high" />
         <div>
           <div className="pav-kicker">Chapter {chapter.index}</div>
           <h1>{chapter.title}</h1>
@@ -213,7 +257,7 @@ export default function PavilionApp() {
             onMouseLeave={() => map.setHoverId(null)}
             onClick={() => openListing(listing.id)}
           >
-            <img src={listing.images[0].src} alt="" />
+            <img src={listing.images[0].src} alt="" loading="lazy" decoding="async" />
             <span>
               <span className="badge">Placeholder listing — concept only</span>
               <strong>{fullAddress(listing)}</strong>
@@ -236,7 +280,8 @@ export default function PavilionApp() {
               )
             }
           >
-            {item.label}
+            <span className="pav-amenity-full">{item.label}</span>
+            <span className="pav-amenity-short">{item.short}</span>
           </button>
         ))}
       </div>

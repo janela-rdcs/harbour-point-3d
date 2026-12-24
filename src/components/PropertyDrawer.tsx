@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fullAddress } from '../data/listings'
 import { nearbyAmenities } from '../lib/nearby'
 import { aud, audGuide, metresLabel, midpoint, minutesLabel } from '../lib/format'
@@ -6,6 +6,8 @@ import { monthlyRepayment } from '../lib/mortgage'
 import { calculateDuty } from '../lib/stampDuty'
 import type { AmenityCategory, Listing } from '../types'
 import { Floorplan } from './Floorplan'
+import { GalleryHero } from '../shared/GalleryHero'
+import { settlePendingMotion } from '../shared/motion'
 
 interface Props {
   listing: Listing
@@ -30,9 +32,14 @@ export function PropertyDrawer({ listing, categories, onClose, onAmenity }: Prop
   const repayment = monthlyRepayment(loan, rate, years)
   const nearby = nearbyAmenities(listing, categories.length ? categories : null, 5)
   const image = listing.images[imageIndex] ?? listing.images[0]
+  const panelRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    settlePendingMotion(panelRef.current)
+  }, [listing.id])
 
   return (
-    <aside className="drawer glass" data-testid="property-drawer">
+    <aside ref={panelRef} className="drawer glass" data-testid="property-drawer">
       <div className="drawer-head" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
         <div>
           <span className="badge">Placeholder listing — concept only</span>
@@ -43,7 +50,7 @@ export function PropertyDrawer({ listing, categories, onClose, onAmenity }: Prop
       </div>
       <div className="drawer-body">
         <div className="gallery">
-          <img src={image.src} alt={image.alt} data-testid="drawer-hero" />
+          <GalleryHero src={image.src} alt={image.alt} />
           <div className="gallery-nav">
             <button className="ghost" type="button" onClick={() => setImageIndex((imageIndex + listing.images.length - 1) % listing.images.length)}>Prev</button>
             <button className="ghost" type="button" onClick={() => setImageIndex((imageIndex + 1) % listing.images.length)}>Next</button>
