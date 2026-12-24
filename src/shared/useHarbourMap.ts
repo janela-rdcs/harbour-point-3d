@@ -3,6 +3,7 @@ import { listingById } from '../data/listings'
 import type { MapEngine } from '../map/types'
 import { clearSessionGoogleKey, readGoogleKey, writeSessionGoogleKey } from '../map/types'
 import type { AmenityCategory, CameraState, EngineId, Listing, Mood } from '../types'
+import { flyDuration } from './motion'
 
 export function qaMode(): boolean {
   return new URLSearchParams(window.location.search).has('qa')
@@ -26,13 +27,14 @@ export function useHarbourMap(initial: {
   const [engineOpen, setEngineOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const engineRef = useRef<MapEngine | null>(null)
-  const cameraRef = useRef(initial.camera)
+  const [mountCamera] = useState(initial.camera)
+  const cameraRef = useRef(mountCamera)
 
   const selected: Listing | null = activeId ? listingById(activeId) ?? null : null
 
   const fly = useCallback((camera: CameraState, duration = 2200) => {
     cameraRef.current = camera
-    engineRef.current?.flyTo(camera, duration)
+    engineRef.current?.flyTo(camera, flyDuration(duration))
   }, [])
 
   const selectListing = useCallback((id: string, camera?: Partial<CameraState>) => {
@@ -107,6 +109,7 @@ export function useHarbourMap(initial: {
     setToast,
     engineRef,
     cameraRef,
+    mountCamera,
     selected,
     setEngine: (engine: MapEngine | null) => {
       engineRef.current = engine

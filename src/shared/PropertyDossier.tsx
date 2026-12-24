@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Floorplan } from '../components/Floorplan'
 import { fullAddress } from '../data/listings'
 import { audGuide, metresLabel, minutesLabel } from '../lib/format'
@@ -6,6 +6,8 @@ import { nearbyAmenities } from '../lib/nearby'
 import type { AmenityCategory, Listing, ListingImage } from '../types'
 import { EnquiryForm } from './EnquiryForm'
 import { StampDutyBlock } from './StampDutyBlock'
+import { GalleryHero } from './GalleryHero'
+import { settlePendingMotion } from './motion'
 import { listingTelemetry } from './telemetry'
 
 interface Props {
@@ -29,7 +31,7 @@ export function PropertyDossier({
 }: Props) {
   const images = useMemo(() => {
     const seen = new Set<string>()
-    return [...extraImages, ...listing.images].filter((image) => {
+    return [...listing.images, ...extraImages].filter((image) => {
       if (seen.has(image.src)) return false
       seen.add(image.src)
       return true
@@ -40,9 +42,14 @@ export function PropertyDossier({
   const nearby = nearbyAmenities(listing, categories.length ? categories : null, 5)
   const image = images[imageIndex] ?? images[0]
   const telemetry = listingTelemetry(listing)
+  const panelRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    settlePendingMotion(panelRef.current)
+  }, [listing.id])
 
   return (
-    <aside className="property-dossier" data-testid="property-drawer">
+    <aside ref={panelRef} className="property-dossier" data-testid="property-drawer">
       <div className="dossier-head">
         <div>
           <span className="badge">Placeholder listing — concept only</span>
@@ -54,7 +61,7 @@ export function PropertyDossier({
       </div>
       <div className="dossier-body">
         <div className="gallery">
-          <img src={image.src} alt={image.alt} data-testid="drawer-hero" />
+          <GalleryHero src={image.src} alt={image.alt} />
           <div className="gallery-nav">
             <button className="ghost" type="button" onClick={() => setImageIndex((imageIndex + images.length - 1) % images.length)}>Prev</button>
             <button className="ghost" type="button" onClick={() => setImageIndex((imageIndex + 1) % images.length)}>Next</button>

@@ -6,6 +6,7 @@ export interface EngineCallbacks {
   onAmenityClick: (id: string) => void
   onReady: () => void
   onError: (message: string) => void
+  onOrbitStop?: () => void
 }
 
 export interface MapEngine {

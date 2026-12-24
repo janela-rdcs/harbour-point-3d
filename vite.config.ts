@@ -22,6 +22,12 @@ export default defineConfig({
         monolith: resolve(import.meta.dirname, 'monolith/index.html'),
         pavilion: resolve(import.meta.dirname, 'pavilion/index.html'),
       },
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/maplibre-gl')) return 'maplibre-gl'
+          if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) return 'react'
+        },
+      },
     },
   },
 })

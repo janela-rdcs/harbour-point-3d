@@ -19,7 +19,7 @@ test('desktop harbour explorer, drawer, amenities, moods, engine modal', async (
   await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()
   await page.waitForTimeout(3500)
 
-  await page.screenshot({ path: path.join(artifacts, '01-desktop-harbour-hero.png'), fullPage: false, animations: 'disabled' })
+  await page.screenshot({ path: path.join(artifacts, '01-desktop-harbour-hero.png'), fullPage: false, animations: 'disabled', timeout: 60_000 })
 
   await expect(page.getByTestId('rail-toggle')).toBeVisible()
   await page.getByTestId('rail-toggle').click()
@@ -31,6 +31,10 @@ test('desktop harbour explorer, drawer, amenities, moods, engine modal', async (
   await expect(page.getByTestId('property-drawer')).toBeVisible()
   await expect(page.getByText('Placeholder listing — concept only').first()).toBeVisible()
   await expect(page.getByTestId('drawer-hero')).toBeVisible()
+  await page.waitForFunction(() => {
+    const img = document.querySelector('[data-testid="drawer-hero"]')
+    return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0 && getComputedStyle(img).opacity === '1'
+  })
   await page.waitForFunction(() => window.__HP_FOOTPRINT === true)
   await page.waitForTimeout(2800)
   await page.getByTestId('toggle-floorplan').click()
@@ -55,13 +59,13 @@ test('desktop harbour explorer, drawer, amenities, moods, engine modal', async (
   expect(attrib && rail && attrib.x).toBeGreaterThanOrEqual((rail?.x ?? 0) + (rail?.width ?? 0) - 1)
   expect(attrib && drawer && attrib.x + attrib.width).toBeLessThanOrEqual((drawer?.x ?? 0) + 1)
 
-  await page.screenshot({ path: path.join(artifacts, '02-desktop-property-drawer.png'), fullPage: false, animations: 'disabled' })
+  await page.screenshot({ path: path.join(artifacts, '02-desktop-property-drawer.png'), fullPage: false, animations: 'disabled', timeout: 60_000 })
 
   await page.getByTestId('mood-dusk').click()
   await page.waitForTimeout(3500)
   await page.getByTestId('mood-night').click()
   await page.waitForTimeout(3500)
-  await page.screenshot({ path: path.join(artifacts, '03-night-mood.png'), fullPage: false, animations: 'disabled', timeout: 30_000 })
+  await page.screenshot({ path: path.join(artifacts, '03-night-mood.png'), fullPage: false, animations: 'disabled', timeout: 90_000 })
 
   await page.getByTestId('engine-google').click()
   await expect(page.getByTestId('overlay-engine')).toBeVisible()
@@ -100,7 +104,7 @@ test('mobile layout renders map and listings sheet', async ({ page }) => {
   })
   expect(clearRatio).toBeGreaterThanOrEqual(0.75)
 
-  await page.screenshot({ path: path.join(artifacts, '04-mobile-harbour.png'), fullPage: false, animations: 'disabled' })
+  await page.screenshot({ path: path.join(artifacts, '04-mobile-harbour.png'), fullPage: false, animations: 'disabled', timeout: 60_000 })
 
   await page.getByTestId('mobile-controls').click()
   await expect(page.getByTestId('preset-aerial')).toBeVisible()

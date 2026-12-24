@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MapCanvas } from '../../components/MapCanvas'
 import { AMENITIES } from '../../data/amenities'
 import { LISTINGS, fullAddress } from '../../data/listings'
-import { HOME_CAMERA } from '../../data/neighbourhoods'
+import { framedHomeCamera } from '../../data/neighbourhoods'
 import { imageUrl } from '../../lib/assets'
 import { audGuide } from '../../lib/format'
 import { EngineModal } from '../../shared/EngineModal'
@@ -26,10 +26,12 @@ const TERRACE: ListingImage = {
 }
 
 export default function EditorialApp() {
-  const map = useHarbourMap({ mood: 'daylight', timeOfDay: 0.38, camera: HOME_CAMERA })
+  const map = useHarbourMap({ mood: 'daylight', timeOfDay: 0.38, camera: framedHomeCamera({ split: true }) })
   const [focusId, setFocusId] = useState(LISTINGS[0].id)
   const [legalOpen, setLegalOpen] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [mobileView, setMobileView] = useState<'map' | 'story'>('map')
+  const [compact, setCompact] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900)
   const visibleIds = useMemo(() => new Set(LISTINGS.map((item) => item.id)), [])
   const focus = LISTINGS.find((item) => item.id === focusId) ?? LISTINGS[0]
 
@@ -37,19 +39,62 @@ export default function EditorialApp() {
     setFocusId(id)
     const listing = LISTINGS.find((item) => item.id === id)
     if (!listing) return
-    map.setActiveId(null)
+    map.setActiveId(id)
     setSheetOpen(false)
+    setMobileView('map')
     map.fly({ lng: listing.lng, lat: listing.lat, zoom: 16.45, pitch: 58, bearing: -16 }, 2200)
   }
 
   const openDossier = (id: string) => {
     setFocusId(id)
     setSheetOpen(true)
+    setMobileView('map')
     map.selectListing(id)
   }
 
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 900px)')
+    const sync = () => setCompact(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
+    window.dispatchEvent(new Event('resize'))
+  }, [mobileView, sheetOpen, compact])
+
   return (
-    <div className={`editorial-shell ${sheetOpen && map.selected ? 'has-dossier' : ''}`}>
+    <div
+      className={`editorial-shell ${sheetOpen && map.selected ? 'has-dossier' : ''}`}
+      data-mobile-view={mobileView}
+    >
+      <div className="editorial-mobile-bar" data-testid="editorial-mobile-bar">
+        <VersionSwitcher current="editorial" testId="editorial-mobile-switcher" />
+        <div className="editorial-view-switch" role="tablist" aria-label="Editorial view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileView === 'story'}
+            className={`chip ${mobileView === 'story' ? 'is-on' : ''}`}
+            data-testid="view-story"
+            onClick={() => setMobileView('story')}
+          >
+            Story
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileView === 'map'}
+            className={`chip ${mobileView === 'map' ? 'is-on' : ''}`}
+            data-testid="view-map"
+            onClick={() => setMobileView('map')}
+          >
+            3D Map
+          </button>
+        </div>
+      </div>
+      {(!compact || mobileView === 'story') && (
       <section className="editorial-story">
         <header className="editorial-top">
           <div>
@@ -60,7 +105,7 @@ export default function EditorialApp() {
         </header>
 
         <figure className="editorial-cover">
-          <img src={COVER.src} alt={COVER.alt} />
+          <img src={COVER.src} alt={COVER.alt} decoding="async" fetchPriority="high" loading="eager" />
           <figcaption>Cover study · travertine, linen and the Bridge</figcaption>
         </figure>
 
@@ -69,7 +114,7 @@ export default function EditorialApp() {
         </p>
 
         <figure className="editorial-terrace">
-          <img src={TERRACE.src} alt={TERRACE.alt} />
+          <img src={TERRACE.src} alt={TERRACE.alt} loading="lazy" decoding="async" />
         </figure>
 
         <div className="editorial-tools">
@@ -78,7 +123,7 @@ export default function EditorialApp() {
         </div>
 
         <div className="editorial-list" data-testid="editorial-list">
-          {LISTINGS.map((listing) => (
+          {LISTINGS.map((listing, index) => (
             <button
               key={listing.id}
               type="button"
@@ -89,7 +134,13 @@ export default function EditorialApp() {
               onClick={() => browse(listing.id)}
               onDoubleClick={() => openDossier(listing.id)}
             >
-              <img src={listing.images[0].src} alt="" />
+              <img
+                src={listing.images[0].src}
+                alt=""
+                loading={index === 0 && !compact ? 'eager' : 'lazy'}
+                decoding="async"
+                fetchPriority={index === 0 && !compact ? 'high' : 'auto'}
+              />
               <span>
                 <span className="badge">Placeholder listing — concept only</span>
                 <strong>{fullAddress(listing)}</strong>
@@ -113,13 +164,14 @@ export default function EditorialApp() {
 
         <LegalFooter onOpen={() => setLegalOpen(true)} />
       </section>
+      )}
 
       <section className="editorial-map">
         <MapCanvas
           engineId={map.engineId}
           mood={map.mood}
           timeOfDay={map.timeOfDay}
-          camera={map.cameraRef.current}
+          camera={map.mountCamera}
           listings={LISTINGS}
           visibleIds={visibleIds}
           activeId={map.activeId}
@@ -136,6 +188,7 @@ export default function EditorialApp() {
             if (!amenity) return
             map.fly({ lng: amenity.lng, lat: amenity.lat, zoom: 16.8, pitch: 58, bearing: -10 }, 1800)
           }}
+          onOrbitStop={() => map.setOrbit(false)}
           onReady={() => map.setMapReady(true)}
           onError={(message) => {
             if (map.engineId === 'google') map.fallbackOpen3d(message)
@@ -143,26 +196,37 @@ export default function EditorialApp() {
         />
         {!map.mapReady && <div className="map-loading">Loading the harbour map…</div>}
         <div className="editorial-map-caption">Sydney Harbour · Open 3D</div>
+        {compact && mobileView === 'map' && !sheetOpen && (
+          <div className="editorial-map-dock" data-testid="editorial-map-dock">
+            <div>
+              <div className="editorial-kicker">{focus.id} · {focus.suburb}</div>
+              <strong>{focus.address}</strong>
+              <em>{audGuide(focus.priceMin, focus.priceMax)}</em>
+            </div>
+            <button className="cta" type="button" data-testid="open-dossier" onClick={() => openDossier(focus.id)}>
+              Open dossier
+            </button>
+          </div>
+        )}
+        {sheetOpen && map.selected && (
+          <PropertyDossier
+            key={map.selected.id}
+            listing={map.selected}
+            categories={map.categories}
+            extraImages={[COVER, TERRACE]}
+            title="Private Dossier"
+            onClose={() => {
+              setSheetOpen(false)
+              map.setActiveId(null)
+            }}
+            onAmenity={(id) => {
+              const amenity = AMENITIES.find((item) => item.id === id)
+              if (!amenity) return
+              map.fly({ lng: amenity.lng, lat: amenity.lat, zoom: 16.8, pitch: 58, bearing: -10 }, 1800)
+            }}
+          />
+        )}
       </section>
-
-      {sheetOpen && map.selected && (
-        <PropertyDossier
-          key={map.selected.id}
-          listing={map.selected}
-          categories={map.categories}
-          extraImages={[COVER, TERRACE]}
-          title="Private Dossier"
-          onClose={() => {
-            setSheetOpen(false)
-            map.setActiveId(null)
-          }}
-          onAmenity={(id) => {
-            const amenity = AMENITIES.find((item) => item.id === id)
-            if (!amenity) return
-            map.fly({ lng: amenity.lng, lat: amenity.lat, zoom: 16.8, pitch: 58, bearing: -10 }, 1800)
-          }}
-        />
-      )}
 
       <LegalSheet open={legalOpen} onClose={() => setLegalOpen(false)} />
       <EngineModal

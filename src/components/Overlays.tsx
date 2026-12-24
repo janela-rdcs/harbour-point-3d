@@ -87,7 +87,7 @@ export function Overlays({
 
         {overlay === 'neighbourhoods' && (
           <div>
-            <img src={imageUrl('12-sydney-harbour-editorial.webp')} alt="Kirribilli foreshore and Harbour Bridge" style={{ width: '100%', borderRadius: 16, margin: '14px 0' }} />
+            <img src={imageUrl('12-sydney-harbour-editorial.webp')} alt="Kirribilli foreshore and Harbour Bridge" loading="lazy" decoding="async" style={{ width: '100%', borderRadius: 16, margin: '14px 0' }} />
             <p>Kirribilli, Milsons Point, Lavender Bay, McMahons Point and Neutral Bay sit on a ridge that falls from about 85 metres at Victoria Cross to the harbour edge. This guide is editorial context for the 3D map.</p>
             {NEIGHBOURHOODS.filter((item) => item.id !== 'all').map((item) => (
               <article key={item.id} style={{ marginTop: 12 }}>
@@ -164,7 +164,7 @@ export function Overlays({
           <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
             {LISTINGS.map((listing: Listing) => (
               <button key={listing.id} type="button" className="listing-card" onClick={() => onSelectListing(listing.id)}>
-                <img src={listing.images[0].src} alt="" />
+                <img src={listing.images[0].src} alt="" loading="lazy" decoding="async" />
                 <span>
                   <span className="badge">Placeholder listing — concept only</span>
                   <strong style={{ display: 'block' }}>{fullAddress(listing)}</strong>

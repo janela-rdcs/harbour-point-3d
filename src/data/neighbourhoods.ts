@@ -8,6 +8,19 @@ export const HOME_CAMERA: CameraState = {
   bearing: -20,
 }
 
+/** Frame the harbour overview so listing pins stay inside the visible map pane. */
+export function framedHomeCamera(options?: { split?: boolean }): CameraState {
+  const width = typeof window === 'undefined' ? 1440 : window.innerWidth
+  if (width < 500) {
+    return { lng: 151.2136, lat: -33.8488, zoom: 13.4, pitch: 50, bearing: -16 }
+  }
+  if (width < 980) {
+    return { lng: 151.2131, lat: -33.8482, zoom: 14.22, pitch: 54, bearing: -16 }
+  }
+  if (options?.split) return { ...HOME_CAMERA, lng: 151.2142, zoom: 14.78 }
+  return { ...HOME_CAMERA, zoom: 15.46 }
+}
+
 export const INTRO_START: CameraState = {
   lng: 151.2148,
   lat: -33.8638,
@@ -28,6 +41,7 @@ export const NEIGHBOURHOODS: Neighbourhood[] = [
   {
     id: 'harbour',
     label: 'Harbour Overview',
+    short: 'Harbour',
     lat: -33.8524,
     lng: 151.2132,
     zoom: 14.35,
@@ -48,6 +62,7 @@ export const NEIGHBOURHOODS: Neighbourhood[] = [
   {
     id: 'kirribilli',
     label: 'Kirribilli',
+    short: 'Kirribilli',
     lat: -33.84767,
     lng: 151.21581,
     zoom: 16.05,
@@ -58,6 +73,7 @@ export const NEIGHBOURHOODS: Neighbourhood[] = [
   {
     id: 'milsons-point',
     label: 'Milsons Point',
+    short: 'Milsons',
     lat: -33.84713,
     lng: 151.21152,
     zoom: 16.1,
@@ -68,6 +84,7 @@ export const NEIGHBOURHOODS: Neighbourhood[] = [
   {
     id: 'lavender-bay',
     label: 'Lavender Bay',
+    short: 'Lavender',
     lat: -33.8432,
     lng: 151.20742,
     zoom: 16.0,
@@ -78,6 +95,7 @@ export const NEIGHBOURHOODS: Neighbourhood[] = [
   {
     id: 'mcmahons-point',
     label: 'McMahons Point',
+    short: 'McMahons',
     lat: -33.84434,
     lng: 151.2028,
     zoom: 16.0,
@@ -88,6 +106,7 @@ export const NEIGHBOURHOODS: Neighbourhood[] = [
   {
     id: 'blues-point',
     label: 'Blues Point',
+    short: 'Blues',
     lat: -33.8506,
     lng: 151.20389,
     zoom: 16.15,
@@ -98,6 +117,7 @@ export const NEIGHBOURHOODS: Neighbourhood[] = [
   {
     id: 'neutral-bay',
     label: 'Neutral Bay',
+    short: 'Neutral',
     lat: -33.83429,
     lng: 151.2182,
     zoom: 15.7,
@@ -108,6 +128,7 @@ export const NEIGHBOURHOODS: Neighbourhood[] = [
   {
     id: 'north-sydney',
     label: 'North Sydney',
+    short: 'N. Sydney',
     lat: -33.83886,
     lng: 151.20665,
     zoom: 15.55,

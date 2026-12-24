@@ -1,6 +1,7 @@
 import { AMENITY_CATEGORIES } from '../data/amenities'
 import { midpoint, aud } from '../lib/format'
 import type { Amenity, AmenityCategory, CameraState, Listing, Mood } from '../types'
+import { prefersReducedMotion } from '../shared/motion'
 import type { EngineCallbacks, MapEngine } from './types'
 import { readGoogleKey } from './types'
 
@@ -57,7 +58,9 @@ export class GoogleEngine implements MapEngine {
   private container: HTMLElement | null = null
   private camera: CameraState
   private markers: HTMLElement[] = []
-  private orbitTimer = 0
+  private orbitFrame = 0
+  private orbitLast = 0
+  private orbitStop: (() => void) | null = null
   private listings: Listing[] = []
   private visibleIds = new Set<string>()
   private amenities: Amenity[] = []
@@ -112,8 +115,9 @@ export class GoogleEngine implements MapEngine {
       tilt: Math.min(67.5, camera.pitch),
       heading: camera.bearing,
     }
-    if (this.mapEl?.flyCameraTo) {
-      this.mapEl.flyCameraTo({ endCamera, durationMillis: durationMs })
+    const duration = prefersReducedMotion() ? 0 : durationMs
+    if (this.mapEl?.flyCameraTo && duration > 0) {
+      this.mapEl.flyCameraTo({ endCamera, durationMillis: duration })
     } else if (this.mapEl) {
       this.mapEl.center = endCamera.center
       this.mapEl.range = endCamera.range
@@ -170,18 +174,38 @@ export class GoogleEngine implements MapEngine {
 
   startOrbit(target?: { lng: number; lat: number }): void {
     this.stopOrbit()
+    if (!this.mapEl || prefersReducedMotion()) return
     if (target) {
       this.flyTo({ ...this.getCamera(), lng: target.lng, lat: target.lat, pitch: 62, zoom: 16.2 }, 800)
     }
-    this.orbitTimer = window.setInterval(() => {
+    this.orbitLast = 0
+    const step = (now: number) => {
+      if (!this.mapEl) return
+      const dt = this.orbitLast ? Math.min(34, now - this.orbitLast) : 16.7
+      this.orbitLast = now
       const cam = this.getCamera()
-      this.flyTo({ ...cam, bearing: cam.bearing + 8 }, 400)
-    }, 420)
+      this.mapEl.heading = cam.bearing + dt * 0.0108
+      this.orbitFrame = window.requestAnimationFrame(step)
+    }
+    this.orbitFrame = window.requestAnimationFrame(step)
+    const stop = () => {
+      this.stopOrbit()
+      this.callbacks.onOrbitStop?.()
+    }
+    this.orbitStop = stop
+    this.mapEl.addEventListener('pointerdown', stop)
+    this.mapEl.addEventListener('wheel', stop, { passive: true })
   }
 
   stopOrbit(): void {
-    if (this.orbitTimer) window.clearInterval(this.orbitTimer)
-    this.orbitTimer = 0
+    if (this.orbitFrame) window.cancelAnimationFrame(this.orbitFrame)
+    this.orbitFrame = 0
+    this.orbitLast = 0
+    if (this.mapEl && this.orbitStop) {
+      this.mapEl.removeEventListener('pointerdown', this.orbitStop)
+      this.mapEl.removeEventListener('wheel', this.orbitStop)
+    }
+    this.orbitStop = null
   }
 
   resize(): void {
