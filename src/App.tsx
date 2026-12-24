@@ -8,6 +8,7 @@ import { Overlays } from './components/Overlays'
 import { PropertyDrawer } from './components/PropertyDrawer'
 import { Wordmark } from './components/Wordmark'
 import { imageUrl } from './lib/assets'
+import { VersionSwitcher } from './shared/VersionSwitcher'
 import { midpoint } from './lib/format'
 import type { MapEngine } from './map/types'
 import { clearSessionGoogleKey, readGoogleKey, writeSessionGoogleKey } from './map/types'
@@ -255,6 +256,7 @@ export default function App() {
 
       <header className="hud-header glass">
         <Wordmark />
+        <VersionSwitcher current="classic" />
         <nav className="nav-links">
           <button type="button" className="is-on">3D Map Explorer</button>
           <button type="button" onClick={() => setOverlay('listings-grid')}>Listings</button>

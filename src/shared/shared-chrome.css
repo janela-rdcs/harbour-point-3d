@@ -1,0 +1,56 @@
+.legal-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(12, 16, 20, 0.46);
+}
+
+.legal-card {
+  width: min(720px, 100%);
+  max-height: min(86vh, 820px);
+  overflow: auto;
+  border-radius: 18px;
+  padding: 22px;
+  background: inherit;
+}
+
+.legal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.legal-tabs, .duty-modes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+.legal-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+}
+
+.fine-print { font-size: 12px; opacity: 0.72; }
+.duty-band { font-size: 12px; }
+.engine-error { color: #a44a36; }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.field input, .field select, .field textarea {
+  border-radius: 10px;
+  padding: 9px 10px;
+}

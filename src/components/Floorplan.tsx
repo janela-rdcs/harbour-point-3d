@@ -81,15 +81,18 @@ function rooms(listing: Listing) {
   )
 }
 
-export function Floorplan({ listing }: { listing: Listing }) {
+export function Floorplan({ listing, tone = 'light' }: { listing: Listing; tone?: 'light' | 'dark' }) {
+  const paper = tone === 'dark' ? '#14181f' : '#f7f4ee'
+  const ink = tone === 'dark' ? '#e8eef2' : '#0c1b24'
+  const accent = tone === 'dark' ? '#c8a464' : '#355c50'
   return (
     <figure>
       <svg className="floorplan" viewBox="0 0 520 360" role="img" aria-label={`Indicative floorplan for ${listing.id}`}>
-        <rect width="520" height="360" fill="#f7f4ee" />
-        <g fill="none" stroke="#0c1b24" strokeWidth="2.2" fontFamily="IBM Plex Mono, monospace" fontSize="12" textAnchor="middle">
+        <rect width="520" height="360" fill={paper} />
+        <g fill="none" stroke={ink} strokeWidth="2.2" fontFamily="IBM Plex Mono, monospace" fontSize="12" textAnchor="middle">
           {rooms(listing)}
         </g>
-        <text x="18" y="348" fill="#355c50" fontFamily="IBM Plex Mono, monospace" fontSize="11">
+        <text x="18" y="348" fill={accent} fontFamily="IBM Plex Mono, monospace" fontSize="11">
           {listing.id} · {listing.internalM2} m² internal
         </text>
       </svg>

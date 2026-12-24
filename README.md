@@ -4,6 +4,15 @@ Immersive 3D real estate concept for **Kirribilli and Sydney Harbour** (Lower No
 
 **Live preview:** [https://janela-rdcs.github.io/harbour-point-3d/](https://janela-rdcs.github.io/harbour-point-3d/)
 
+## Four live versions
+
+A shared version switcher links the four GitHub Pages routes:
+
+- `/` — Classic Harbour & Point 3D map explorer
+- `/editorial/` — Editorial Quiet Luxury
+- `/monolith/` — Architectural Monolith
+- `/pavilion/` — Harbour Cinematic
+
 ## Map modes
 
 - **Open 3D (default, keyless):** MapLibre GL JS with OpenFreeMap tiles, extruded buildings, terrain, hillshade, and sky. No API key required.
@@ -18,7 +27,7 @@ npm run build
 npm run preview
 ```
 
-Vite uses `base: './'` so the production build works at the domain root, on the GitHub Pages project subpath, and in local preview.
+Vite uses `base: './'` and multi-page inputs (`index.html`, `editorial/`, `monolith/`, `pavilion/`) so the production build works at the domain root, on the GitHub Pages project subpath `/harbour-point-3d/`, and in local preview.
 
 Pushes to `main` build and deploy automatically through GitHub Actions.
 

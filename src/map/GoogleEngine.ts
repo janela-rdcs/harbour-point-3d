@@ -164,6 +164,10 @@ export class GoogleEngine implements MapEngine {
     // Distance rings stay a MapLibre overlay; Google mode keeps amenity markers.
   }
 
+  setRingRadii(_radii: number[]): void {
+    // Distance rings stay a MapLibre overlay.
+  }
+
   startOrbit(target?: { lng: number; lat: number }): void {
     this.stopOrbit()
     if (target) {

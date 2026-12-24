@@ -115,6 +115,10 @@ html.mood-night .tod-overlay { mix-blend-mode: screen; opacity: 0.12; }
   flex: none;
 }
 
+.hud-header .version-switcher {
+  flex: none;
+}
+
 .wordmark {
   display: flex;
   align-items: center;
@@ -636,6 +640,7 @@ html.mood-night .maplibregl-ctrl-attrib.maplibregl-compact {
   }
   .wordmark span { display: none; }
   .wordmark strong { font-size: 15px; }
+  .hud-header .version-switcher { order: 3; }
   .header-tools .chip { font-size: 11px; padding: 6px 8px; }
   .pills-row { top: 54px; left: 8px; right: 8px; padding: 4px; }
   .mood-cluster {

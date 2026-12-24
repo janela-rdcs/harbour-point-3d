@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -12,5 +13,15 @@ export default defineConfig({
   preview: {
     host: true,
     port: 4173,
+  },
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(import.meta.dirname, 'index.html'),
+        editorial: resolve(import.meta.dirname, 'editorial/index.html'),
+        monolith: resolve(import.meta.dirname, 'monolith/index.html'),
+        pavilion: resolve(import.meta.dirname, 'pavilion/index.html'),
+      },
+    },
   },
 })
